@@ -1,0 +1,11 @@
+{
+  "camera": 0,
+  "relay_mode": "sim",
+  "relay_target": "",
+  "open_seconds": 4,
+  "threshold": 0.40,
+  "min_face": 90,
+  "live_threshold": 0.7,
+  "auto_open": false,
+  "accept_no_liveness_risk": false
+}

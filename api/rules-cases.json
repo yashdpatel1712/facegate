@@ -1,0 +1,21 @@
+{"tz":"Asia/Kolkata","base":{"status":"active","consent":1,"days":"0,1,2,3,4,5,6","time_from":"00:00","time_to":"23:59","valid_until":null},
+"cases":[
+{"name":"normal","now":"2026-06-10T06:00:00Z","p":{},"reason":"ok"},
+{"name":"blocked","now":"2026-06-10T06:00:00Z","p":{"status":"blocked"},"reason":"blocked"},
+{"name":"pending","now":"2026-06-10T06:00:00Z","p":{"status":"pending"},"reason":"not approved"},
+{"name":"no consent","now":"2026-06-10T06:00:00Z","p":{"consent":0},"reason":"no consent"},
+{"name":"last valid day, late evening IST","now":"2026-06-10T18:29:00Z","p":{"valid_until":"2026-06-10"},"reason":"ok"},
+{"name":"expires at IST midnight, not UTC","now":"2026-06-10T18:30:00Z","p":{"valid_until":"2026-06-10"},"reason":"pass expired"},
+{"name":"Wednesday allowed","now":"2026-06-10T06:00:00Z","p":{"days":"3"},"reason":"ok"},
+{"name":"Thursday in IST while UTC says Wednesday","now":"2026-06-10T19:00:00Z","p":{"days":"3"},"reason":"day not allowed"},
+{"name":"Sunday is 0","now":"2026-06-14T06:00:00Z","p":{"days":"0"},"reason":"ok"},
+{"name":"no days","now":"2026-06-10T06:00:00Z","p":{"days":""},"reason":"day not allowed"},
+{"name":"start minute included","now":"2026-06-10T03:30:00Z","p":{"time_from":"09:00","time_to":"18:00"},"reason":"ok"},
+{"name":"minute before start","now":"2026-06-10T03:29:59Z","p":{"time_from":"09:00","time_to":"18:00"},"reason":"outside allowed time"},
+{"name":"end minute included","now":"2026-06-10T12:30:59Z","p":{"time_from":"09:00","time_to":"18:00"},"reason":"ok"},
+{"name":"minute after end","now":"2026-06-10T12:31:00Z","p":{"time_from":"09:00","time_to":"18:00"},"reason":"outside allowed time"},
+{"name":"night shift before midnight","now":"2026-06-10T17:30:00Z","p":{"time_from":"22:00","time_to":"06:00"},"reason":"ok"},
+{"name":"night shift after midnight","now":"2026-06-10T23:30:00Z","p":{"time_from":"22:00","time_to":"06:00"},"reason":"ok"},
+{"name":"night shift at noon","now":"2026-06-10T06:30:00Z","p":{"time_from":"22:00","time_to":"06:00"},"reason":"outside allowed time"},
+{"name":"midnight hour is 00 not 24","now":"2026-06-10T18:45:00Z","p":{"time_from":"00:00","time_to":"01:00"},"reason":"ok"}
+]}

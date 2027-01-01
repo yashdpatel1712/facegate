@@ -1,0 +1,11 @@
+node_modules/
+.env
+data/
+dist/
+*.key
+edge/cache*
+.venv/
+__pycache__/
+web/public/vision/*.mjs
+web/public/vision/*.js
+web/public/vision/*.wasm

@@ -1,0 +1,51 @@
+import { useEffect, useState } from 'react';
+import { DAYS, Person, Site, blob, del, patch, post, put, schedule, useData } from '../api';
+import { Confirm, Dialog, Empty, Field, Form, Load, Mark, Page, Table, useAction, useToast } from '../ui';
+import { ANGLES, Angle } from '../capture';
+import { ANGLE, FaceCapture } from './FaceCapture';
+
+export const CATEGORIES = ['staff', 'resident', 'domestic help', 'driver', 'vendor', 'patient', 'visitor'];
+export const RuleFields = ({ p }: { p?: Person }) => { const on = p ? p.days.split(',') : DAYS.map((_, i) => String(i)); return <>
+  <fieldset><legend>Allowed days</legend><div className="days">{DAYS.map((d, i) => <label key={d}><input type="checkbox" name="days" value={i} defaultChecked={on.includes(String(i))} /><span>{d}</span></label>)}</div></fieldset>
+  <div className="row"><Field label="From"><input name="time_from" type="time" defaultValue={p?.time_from || '00:00'} required /></Field><Field label="To"><input name="time_to" type="time" defaultValue={p?.time_to || '23:59'} required /></Field><Field label="Pass valid until" hint="Leave empty for no end date"><input name="valid_until" type="date" defaultValue={p?.valid_until?.slice(0, 10) || ''} /></Field></div>
+  <p className="hint">For a night shift, set a start later than the end, such as 22:00 to 06:00.</p></>; };
+export const ruleValues = (v: Record<string, string>, f: FormData) => { const days = f.getAll('days').map(Number); if (!days.length) throw new Error('Choose at least one day'); return { days, time_from: v.time_from, time_to: v.time_to, valid_until: v.valid_until || null }; };
+
+function Photo({ id, angle, onDelete }: { id: number; angle: Angle | null; onDelete: () => void }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => { let u = '', gone = false; blob(`/photos/${id}`).then(b => { if (gone) return; u = URL.createObjectURL(b); setSrc(u); }).catch(() => {}); return () => { gone = true; if (u) URL.revokeObjectURL(u); }; }, [id]);
+  return <div className="photo">{src && <img src={src} alt="Enrolled face" />}<small>{angle ? ANGLE[angle] : 'Uploaded'}</small><button onClick={onDelete}>Delete</button></div>;
+}
+function Details({ p, reload, onClose }: { p: Person; reload: () => Promise<void>; onClose: () => void }) {
+  const { busy, run } = useAction(), toast = useToast(), ph = useData<{ id: number; angle: Angle | null }[]>(`/people/${p.id}/photos`), [ask, setAsk] = useState<'delete' | 'withdraw' | 'edit'>(), sites = useData<Site[]>('/sites'), [cam, setCam] = useState(false);
+  const u = `/people/${p.id}`, act = (path: string, body: object, msg: string) => run(async () => { await post(u + path, body); await reload(); }, msg);
+  const upload = (b: Blob, angle?: Angle) => run(async () => { const f = new FormData(); if (angle) f.append('angle', angle); f.append('photo', b, 'photo.jpg'); await post(`${u}/photos`, f); ph.reload(); await reload(); }, angle ? undefined : 'Photo added');
+  const missing = ANGLES.filter(a => !ph.data?.some(x => x.angle === a)), full = (ph.data?.filter(x => !x.angle).length || 0) > 2; // the three angles need three of the five places
+  const n = ph.data?.length ?? p.photos;
+  return <Dialog wide title={p.name} onClose={onClose}>
+    <p className="sub"><Mark is={p.status} /> {p.category}, {p.site}{p.mobile && `, ${p.mobile}`} <button className="link" onClick={() => setAsk('edit')}>Edit details</button></p>
+    <section><h3>1. Consent</h3>{p.consent ? <div className="line"><p>Recorded on {new Date(p.consent_at!).toLocaleDateString('en-IN', { dateStyle: 'medium' })}.</p><button className="danger-text" onClick={() => setAsk('withdraw')}>Withdraw consent</button></div>
+      : <div className="line"><p>Ask {p.name} for permission to use their face at the gate. Photos can be added only after that.</p><button className="primary" disabled={busy} onClick={() => act('/consent', {}, 'Consent recorded')}>They agreed, record consent</button></div>}</section>
+    <section><h3>2. Photos <small>{n} of 5</small></h3>{!!ph.data?.length && <div className="photos">{ph.data.map(x => <Photo key={x.id} id={x.id} angle={x.angle} onDelete={() => run(async () => { await del(`/photos/${x.id}`); ph.reload(); await reload(); }, 'Photo deleted')} />)}</div>}
+      {p.consent ? <div className="line"><p>{full ? 'Delete an uploaded photo first: the front, right and left photos need three places.' : missing.length ? 'The camera takes a front, right and left photo by itself.' : 'Front, right and left are done. Taking them again replaces them.'}</p><div className="btns">
+        {n < 5 && <label className="button">Upload photo<input type="file" accept="image/jpeg,image/png" className="hidden" disabled={busy} onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > 4 * 1024 * 1024) return toast('Photo must be under 4 MB', true); await upload(f); }} /></label>}<button className={missing.length ? 'primary' : ''} disabled={busy || !ph.data || full} onClick={() => setCam(true)}>{missing.length ? 'Take photos' : 'Take again'}</button></div></div> : <p className="hint">Needs consent first.</p>}</section>
+    <section><h3>3. Access rules</h3><Form key={`${p.days}${p.time_from}${p.time_to}${p.valid_until}`} submit="Save rules" onSubmit={async (v, f) => { await put(`${u}/rules`, ruleValues(v, f)); await reload(); toast('Rules saved'); }}><RuleFields p={p} /></Form></section>
+    <div className="actions split"><button className="danger-text" onClick={() => setAsk('delete')}>Delete person</button>{p.status === 'active' ? <button className="danger" disabled={busy} onClick={() => act('/status', { status: 'blocked' }, `${p.name} is blocked`)}>Block</button>
+      : <button className="primary" disabled={busy || !p.consent} title={p.consent ? '' : 'Record consent first'} onClick={() => act('/status', { status: 'active' }, `${p.name} is approved`)}>{p.status === 'blocked' ? 'Unblock' : 'Approve'}</button>}</div>
+    {cam && <FaceCapture todo={missing.length ? missing : ANGLES} onShot={upload} onClose={() => setCam(false)} />}
+    {ask === 'edit' && <Dialog title="Edit details" onClose={() => setAsk(undefined)}><Form submit="Save details" onCancel={() => setAsk(undefined)} onSubmit={async v => { await patch(u, { ...v, site_id: Number(v.site_id) }); await reload(); setAsk(undefined); toast('Details saved'); }}><Field label="Name"><input name="name" defaultValue={p.name} maxLength={120} required autoFocus /></Field><div className="row"><Field label="Mobile"><input name="mobile" type="tel" defaultValue={p.mobile} maxLength={20} /></Field><Field label="Category"><select name="category" defaultValue={p.category}>{[...new Set([p.category, ...CATEGORIES])].map(c => <option key={c}>{c}</option>)}</select></Field><Field label="Site"><select name="site_id" defaultValue={p.site_id} key={sites.data?.length}>{(sites.data || [{ id: p.site_id, name: p.site }]).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field></div></Form></Dialog>}
+    {ask === 'delete' && <Confirm title={`Delete ${p.name}?`} action="Delete" onClose={() => setAsk(undefined)} onYes={async () => { await del(u); onClose(); await reload(); }}>Their photos are deleted for good. Old entry logs stay, without the name.</Confirm>}
+    {ask === 'withdraw' && <Confirm title="Withdraw consent?" action="Withdraw and delete photos" onClose={() => setAsk(undefined)} onYes={async () => { await post(`${u}/consent/withdraw`); ph.reload(); await reload(); }}>{p.name}'s photos are deleted and the gate stops recognising them.</Confirm>}
+  </Dialog>;
+}
+export function People() {
+  const q = useData<Person[]>('/people', 30000), s = useData<Site[]>('/sites'), [open, setOpen] = useState<number>(), [add, setAdd] = useState(false), [find, setFind] = useState(''), [status, setStatus] = useState('');
+  const cur = q.data?.find(p => p.id === open), rows = q.data?.filter(p => (!status || p.status === status) && `${p.name} ${p.mobile} ${p.category}`.toLowerCase().includes(find.toLowerCase())) || [];
+  return <Page title="People" note="Everyone the gates should know" actions={<button className="primary" disabled={!s.data?.length} onClick={() => setAdd(true)}>Add person</button>}>
+    {s.data?.length === 0 && <Empty><p>Add a site before adding people. <a href="#/gates">Go to sites and gates</a></p></Empty>}
+    <div className="filters"><input type="search" aria-label="Search people" placeholder="Search name, mobile or category" value={find} onChange={e => setFind(e.target.value)} /><select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All statuses</option><option value="pending">Pending</option><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
+    <Load q={q}>{rows.length ? <Table head={['Name', 'Site', 'Status', 'Consent', 'Photos', 'Allowed', '']}>{rows.map(p => <tr key={p.id}><td><strong>{p.name}</strong><small>{p.category}{p.member_id ? ', requested by a member' : ''}</small></td><td>{p.site}</td><td><Mark is={p.status} /></td><td>{p.consent ? 'Yes' : 'No'}</td><td>{p.photos}</td><td>{schedule(p)}</td><td className="right"><button aria-label={`Manage ${p.name}`} onClick={() => setOpen(p.id)}>Manage</button></td></tr>)}</Table> : <Empty><p>{q.data?.length ? 'Nobody matches this search.' : 'No people yet.'}</p></Empty>}</Load>
+    {cur && <Details key={cur.id} p={cur} reload={q.reload} onClose={() => setOpen(undefined)} />}
+    {add && <Dialog title="Add person" onClose={() => setAdd(false)}><Form submit="Add person" onCancel={() => setAdd(false)} onSubmit={async (v, f) => { const r = await post('/people', { ...v, ...ruleValues(v, f), site_id: Number(v.site_id) }); await q.reload(); setAdd(false); setOpen(r.id); }}>
+      <Field label="Name"><input name="name" maxLength={120} required autoFocus /></Field><div className="row"><Field label="Mobile"><input name="mobile" type="tel" maxLength={20} /></Field><Field label="Category"><select name="category">{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></Field><Field label="Site"><select name="site_id">{s.data?.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field></div><RuleFields /></Form></Dialog>}</Page>;
+}

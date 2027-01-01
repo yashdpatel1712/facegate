@@ -1,0 +1,16 @@
+# Tasks (in order)
+- [ ] 1. Run it locally: `./setup.sh`, then `./start.sh`.
+- [x] 2. API tests for tenant isolation, roles, rules and support mode.
+- [x] 3. web/: login, signup, role based layout.
+- [x] 4. web/: super admin pages.
+- [x] 5. web/: people, consent, photos, rules.
+- [x] 6. web/: sites, gates, users, logs, demo gate.
+- [x] 7. web/: guard and member pages.
+- [x] 8. edge/: pair, sync, embeddings, image test mode.
+- [ ] 9. edge/: webcam, relay, offline log queue. (Code done; tested with a video file and simulated relay. Live webcam still to try.)
+- [ ] 10. ESP32 on the table with an LED, then relay, then lock.
+- [x] 10a. Camera type per gate, pause, and gates managed only by the super admin and FaceGate team.
+- [x] 10b. Guided photos: front, right, left, taken by themselves after 2 seconds. Later: remove Upload photo.
+- [ ] 11. Liveness check. AI photo check and distance limit: code done, still to be tested at a live camera (docs/PLAN.md). Then head-turn challenge, and IR / 3D cameras once one is bought.
+- [ ] 12. Deploy with HTTPS (COOKIE_SECURE=1, DEMO_MODE=0), backups.
+- [ ] 13. Pilot at one society.
